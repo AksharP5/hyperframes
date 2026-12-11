@@ -174,6 +174,17 @@ describe("buildTimelineMoveTimingPatch", () => {
       }
     },
   );
+  it("keeps clips that start relative to another clip inside the length", () => {
+    const source = `<div data-composition-id="c" data-duration="8">
+      <div id="intro" class="clip" data-start="0" data-duration="2"></div>
+      <div id="middle" class="clip" data-start="intro + 1" data-duration="2"></div>
+      <div id="outro" class="clip" data-start="middle - 0.5" data-duration="2"></div>
+    </div>`;
+
+    const patched = buildTimelineMoveTimingPatch(source, { id: "intro" }, 0.25, 2);
+
+    expect(patched).toContain('data-composition-id="c" data-duration="6.75"');
+  });
 });
 
 describe("buildTimelineResizeTimingPatch", () => {
