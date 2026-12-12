@@ -1621,6 +1621,19 @@ describe("HyperframesPlayer seek() sync path", () => {
     expect(events).toEqual([]);
   });
 
+  it("rewinds to zero when a skip back goes past the start", () => {
+    const { timeline, state } = fakeTimeline(10);
+    stubContentWindow({ __timelines: { main: timeline }, postMessage: vi.fn() });
+    player.setAttribute("controls", "");
+    player.seek(5);
+
+    player.currentTime -= 10;
+
+    expect(player.currentTime).toBe(0);
+    expect(state.time).toBe(0);
+    expect(player.shadowRoot?.querySelector<HTMLElement>(".hfp-progress")?.style.width).toBe("0%");
+  });
+
   it("stays paused when seek() is asked to keep playing a paused film", () => {
     const { timeline, state } = fakeTimeline(10);
     stubContentWindow({ __timelines: { main: timeline }, postMessage: vi.fn() });

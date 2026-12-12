@@ -585,6 +585,7 @@ class HyperframesPlayer extends HTMLElement {
   }
 
   seek(timeInSeconds: number, options?: { keepPlaying?: boolean }) {
+    timeInSeconds = Math.max(0, timeInSeconds);
     const playOn = options?.keepPlaying === true && (!this._paused || this._pendingPlay);
     // A plain seek() lands paused, so a play still queued from the
     // asset-buffering window is cancelled here too — same reason as pause()
