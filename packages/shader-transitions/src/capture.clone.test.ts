@@ -2,6 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { captureScene, forceSceneVisibleInClone } from "./capture.js";
 
+vi.mock("html2canvas", () => ({
+  default: () => Promise.resolve(document.createElement("canvas")),
+}));
+
 describe("forceSceneVisibleInClone", () => {
   it("shows the scene and its timed clips while the runtime's first-pass hide rule is up", () => {
     document.head.innerHTML =
@@ -47,6 +51,9 @@ describe("captureScene with html-in-canvas", () => {
       },
     );
     for (const name of FORM_MEMBERS[form]) canvasProto[name] = () => {};
+    canvasProto.requestPaint = function (this: HTMLCanvasElement) {
+      this.dispatchEvent(new Event("paint"));
+    };
     const drawn: Array<{ el: HTMLElement; canvas: HTMLCanvasElement }> = [];
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (
       this: HTMLCanvasElement,
@@ -61,11 +68,38 @@ describe("captureScene with html-in-canvas", () => {
   }
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     for (const name of ["requestPaint", "layoutSubtree", "updateElementGeometry"]) {
       delete canvasProto[name];
     }
+  });
+
+  it("does not draw the scene until its copy has painted", async () => {
+    vi.useFakeTimers();
+    const drawn = stubHtmlInCanvas("drawable");
+    canvasProto.requestPaint = function (this: HTMLCanvasElement) {
+      setTimeout(() => this.dispatchEvent(new Event("paint")), 100);
+    };
+    const capture = captureScene(document.createElement("div"), "#000", 16, 9);
+    await vi.advanceTimersByTimeAsync(80);
+    expect(drawn).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(20);
+    await capture;
+    expect(drawn).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("falls back and removes the canvas if paint never arrives", async () => {
+    vi.useFakeTimers();
+    const drawn = stubHtmlInCanvas("drawable");
+    canvasProto.requestPaint = () => {};
+    const capture = captureScene(document.createElement("div"), "#000", 16, 9);
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(capture).resolves.toBeInstanceOf(HTMLCanvasElement);
+    expect(drawn).toHaveLength(0);
+    expect(document.querySelector("canvas")).toBeNull();
   });
 
   it("draws a scene the runtime hid, and its timed clips, visible when asked to", async () => {
