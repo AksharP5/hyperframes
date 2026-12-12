@@ -31,6 +31,7 @@ import {
   clampPlaybackRate,
   readMediaOffsetSeconds,
 } from "@hyperframes/parsers/media-duration";
+import { resolveReferencedStart } from "@hyperframes/parsers/reference-resolver";
 
 // ---------------------------------------------------------------------------
 // Layer-reveal lift transparency
@@ -122,10 +123,11 @@ export function isTimelineIgnoredElement(el: Element): boolean {
 export function furthestClipEndFromDocument(doc: Document | null | undefined): number {
   if (!doc) return 0;
   const root = doc.querySelector("[data-composition-id]");
+  const startCache = new Map<Element, number>();
   let maxEnd = 0;
   for (const node of Array.from(doc.querySelectorAll("[data-start]"))) {
     if (node === root || isTimelineIgnoredElement(node)) continue;
-    const start = Number.parseFloat(node.getAttribute("data-start") ?? "");
+    const start = resolveReferencedStart(doc, node, startCache, new Set());
     const duration = readDurationAttribute(node);
     if (!Number.isFinite(start) || start < 0 || duration <= 0) continue;
     maxEnd = Math.max(maxEnd, start + duration);
