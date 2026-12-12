@@ -9,6 +9,7 @@ import {
   readHfId,
   type DomEditSelection,
 } from "../components/editor/domEditing";
+import { previewStandInHandle } from "../components/editor/previewDrafts";
 import { studioWriteHeaders } from "../utils/studioFileVersion";
 import {
   findMatchingTimelineElementId,
@@ -53,6 +54,20 @@ function resolveAuthoredTrack(
   return resolveElementTrack(match);
 }
 
+function memberLayout({ element, computedStyles, layout }: DomEditSelection) {
+  if (!previewStandInHandle(element)) {
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = element;
+    return { left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight };
+  }
+  const px = (property: string) => Number.parseFloat(computedStyles[property] ?? "") || 0;
+  return {
+    left: px("left"),
+    top: px("top"),
+    width: layout?.width ?? px("width"),
+    height: layout?.height ?? px("height"),
+  };
+}
+
 // Wrapper sits at the members' bounding box top-left; each member is rebased so
 // its absolute position is unchanged. offsetLeft/Top are layout coordinates in
 // composition space (transforms excluded), exactly the space the rebase formula
@@ -64,16 +79,13 @@ export function computeGroupGeometry(
 ): GroupGeometry {
   const boxes = members.map((m) => ({
     target: buildDomEditPatchTarget(m),
-    left: m.element.offsetLeft,
-    top: m.element.offsetTop,
-    right: m.element.offsetLeft + m.element.offsetWidth,
-    bottom: m.element.offsetTop + m.element.offsetHeight,
+    ...memberLayout(m),
     track: resolveAuthoredTrack(m, timelineElements),
   }));
   const left = Math.min(...boxes.map((b) => b.left));
   const top = Math.min(...boxes.map((b) => b.top));
-  const width = Math.max(...boxes.map((b) => b.right)) - left;
-  const height = Math.max(...boxes.map((b) => b.bottom)) - top;
+  const width = Math.max(...boxes.map((b) => b.left + b.width)) - left;
+  const height = Math.max(...boxes.map((b) => b.top + b.height)) - top;
   return {
     bbox: { left, top, width, height },
     targets: boxes.map((b) => b.target),

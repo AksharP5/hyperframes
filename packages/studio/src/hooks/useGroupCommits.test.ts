@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { TimelineElement } from "../player";
 import { computeGroupGeometry, resolveGroupChildTracks } from "./useGroupCommits";
 import { makeSelection } from "./domSelectionTestHarness";
+import { registerPreviewStandIn } from "../components/editor/previewDrafts";
 
 const timelineElement = (over: Partial<TimelineElement> = {}): TimelineElement => ({
   id: "clip",
@@ -31,6 +32,33 @@ describe("computeGroupGeometry — track threading", () => {
 
     expect(rebases[0]?.track).toBe(2);
     expect(rebases[1]?.track).toBe(0);
+  });
+});
+
+describe("computeGroupGeometry — sealed preview", () => {
+  it("places the group where the frame laid its members out, not at a stand-in's empty 0,0", () => {
+    const iframe = document.createElement("iframe");
+    const member = (id: string, left: number, top: number, width: number, height: number) => {
+      const element = document.createElement("div");
+      element.id = id;
+      registerPreviewStandIn(element, iframe, `handle-${id}`);
+      return {
+        ...makeSelection(id, element),
+        computedStyles: { position: "absolute", left: `${left}px`, top: `${top}px` },
+        layout: { width, height },
+      };
+    };
+
+    const geometry = computeGroupGeometry(
+      [member("box", 1200, 200, 200, 200), member("title", 1200, 600, 180, 74)],
+      [],
+    );
+
+    expect(geometry.bbox).toEqual({ left: 1200, top: 200, width: 200, height: 474 });
+    expect(geometry.rebases.map(({ left, top }) => [left, top])).toEqual([
+      [0, 0],
+      [0, 400],
+    ]);
   });
 });
 
