@@ -4,7 +4,7 @@ import { init } from "./hyper-shader.js";
 
 // The slice of a paused GSAP timeline that init() drives: time() fires the callbacks it
 // crosses unless events are suppressed, then onUpdate.
-function stubGsap() {
+function stubGsap(onRender = () => {}) {
   let now = 0;
   let onUpdate: (() => void) | undefined;
   let paused = true;
@@ -21,6 +21,7 @@ function stubGsap() {
       if (t === undefined) return now;
       const from = now;
       now = t;
+      onRender();
       if (!suppressEvents) {
         for (const { fn, at } of calls) {
           if ((from < at && at <= t) || (t < at && at <= from)) fn();
@@ -380,5 +381,47 @@ describe("a document without IndexedDB access", () => {
     await prewarmDone();
     expect(open).toHaveBeenCalled();
     expect(warn.mock.calls.flat()).not.toContain(denied);
+  });
+});
+
+describe("the preview snapshot cache", () => {
+  it("looks up the same frames whether GSAP has rendered the initial transform yet or not", async () => {
+    stubWebGl();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const keys: string[] = [];
+    const respond = <T>(result: T) => {
+      const request: { result: T; onsuccess?: () => void } = { result };
+      queueMicrotask(() => request.onsuccess?.());
+      return request;
+    };
+    const store = {
+      get(key: string) {
+        keys.push(key);
+        return respond(undefined);
+      },
+    };
+    const db = { transaction: () => ({ objectStore: () => store }), close: () => {} };
+    vi.stubGlobal("indexedDB", { open: () => respond(db) });
+
+    async function load(deferred: boolean) {
+      vi.resetModules();
+      const { init } = await import("./hyper-shader.js");
+      mountScenes(["s1", "s2"]);
+      const render = () =>
+        document.getElementById("s1")?.style.setProperty("transform", "translateY(100px)");
+      if (!deferred) render();
+      stubGsap(deferred ? vi.fn().mockImplementationOnce(render) : undefined);
+      init({
+        bgColor: "#000",
+        scenes: ["s1", "s2"],
+        transitions: [{ time: 2, duration: 0.8, shader: "domain-warp" }],
+      });
+      await prewarmDone();
+      return keys.splice(0);
+    }
+
+    const initial = await load(true);
+    expect(initial.length).toBeGreaterThan(0);
+    expect(await load(false)).toEqual(initial);
   });
 });

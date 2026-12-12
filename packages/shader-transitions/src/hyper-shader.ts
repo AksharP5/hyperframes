@@ -1997,9 +1997,6 @@ export function init(config: HyperShaderConfig): GsapTimeline {
         cache,
         sampleCount: sampleCountForCache(cache),
       }));
-      for (const item of workItems) {
-        item.cache.cacheKey = buildTransitionCacheKey(item.cache, item.sampleCount);
-      }
       const total = workItems.reduce((sum, item) => sum + item.sampleCount, 0);
       const firstItem = workItems[0];
       let showLoadingOverlay = false;
@@ -2045,6 +2042,10 @@ export function init(config: HyperShaderConfig): GsapTimeline {
       }
 
       publicTimelineTime = readActualTimelineTime();
+      suppressSceneMutationTracking(() => setActualTimelineTime(publicTimelineTime, true));
+      for (const item of workItems) {
+        item.cache.cacheKey = buildTransitionCacheKey(item.cache, item.sampleCount);
+      }
       const wasPaused = tl.paused();
       const originalSceneStyles: SceneStyleState[] = scenes.map((id) => {
         const scene = document.getElementById(id);
