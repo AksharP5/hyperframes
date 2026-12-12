@@ -8,6 +8,10 @@ const missedPatches = new WeakSet<HTMLIFrameElement>();
 /** A sealed frame's timing writes and reads run one after another, in the order the edit made them. */
 export function inOrder(iframe: HTMLIFrameElement, step: () => Promise<unknown>): void {
   supersedeTimelineReads();
+  enqueue(iframe, step);
+}
+
+function enqueue(iframe: HTMLIFrameElement, step: () => Promise<unknown>): void {
   const writes = sealedWrites.get(iframe) ?? { last: Promise.resolve(), waiting: 0 };
   writes.waiting++;
   writes.last = writes.last
@@ -33,7 +37,7 @@ export function rebindIframeTiming(
   reload: () => void,
 ): void {
   if (iframe && previewFrameOpaque(iframe)) {
-    inOrder(iframe, async () => {
+    enqueue(iframe, async () => {
       const missed = missedPatches.delete(iframe);
       const answer = missed
         ? null

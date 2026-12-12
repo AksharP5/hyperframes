@@ -9,7 +9,7 @@ import { useTimelineSyncCallbacks } from "./useTimelineSyncCallbacks";
 import { sealedPreviewFrame } from "../lib/sealedPreviewFrame.test-helpers";
 import { previewClipParents, readPreviewDocumentCopy } from "../lib/previewChannel";
 import { detachedFakeIframe } from "./timelinePlayerTestHarness";
-import { inOrder } from "../../hooks/sealedTimingQueue";
+import { inOrder, rebindIframeTiming } from "../../hooks/sealedTimingQueue";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -649,4 +649,18 @@ it("drops a sealed read started before a timing write was queued", async () => {
   await vi.waitFor(() => expect(sync.mock.calls.at(-1)?.[0][0]?.start).toBe(2));
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(sync.mock.calls.map(([rows]) => rows[0]?.start)).not.toContain(0);
+});
+
+it("keeps a ripple shift when a rebind follows the frame's last clip list", async () => {
+  const rebind = vi.fn();
+  vi.stubGlobal("__hfForceTimelineRebind", rebind);
+  onTestFinished(() => vi.unstubAllGlobals());
+  const { iframe } = sealedPreviewFrame();
+  const { sync, process } = processWith(iframe);
+
+  process({ clips: [{ ...boxClip, start: 7 }], durationInFrames: 300 });
+  rebindIframeTiming(iframe, () => 0, vi.fn());
+
+  await vi.waitFor(() => expect(rebind).toHaveBeenCalled());
+  await vi.waitFor(() => expect(sync.mock.calls.at(-1)?.[0][0]?.start).toBe(7));
 });
