@@ -145,7 +145,8 @@ export function createTimelineElementFromManifestClip(params: {
     selector,
     selectorIndex,
     sourceFile,
-    playbackStart: clip.playbackStart,
+    playbackStart:
+      clip.kind === "image" || clip.kind === "element" ? undefined : clip.playbackStart,
     playbackRate: clip.playbackRate,
   };
 

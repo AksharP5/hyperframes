@@ -1115,3 +1115,47 @@ describe("withAuthoredSrc", () => {
     expect(withAuthoredSrc([plain])[0]).toBe(plain);
   });
 });
+
+describe("createTimelineElementFromManifestClip — head trim", () => {
+  it.each([
+    ["element", "div"],
+    ["image", "img"],
+  ] as const)("lets an %s clip start earlier without a media offset", (kind, tagName) => {
+    const element = createTimelineElementFromManifestClip({
+      clip: {
+        id: "title",
+        label: "Title",
+        kind,
+        tagName,
+        start: 2,
+        duration: 6,
+        track: 0,
+        compositionId: null,
+        parentCompositionId: null,
+        compositionSrc: null,
+        playbackStart: 0,
+        playbackRate: 1,
+        assetUrl: null,
+      },
+      fallbackIndex: 0,
+    });
+
+    const preview = computeResizePreview(
+      {
+        element,
+        edge: "start",
+        originClientX: 100,
+        previewStart: 2,
+        previewDuration: 6,
+        started: true,
+      },
+      0,
+      { scroll: null, pps: 100, buildSnapTargets: () => [] },
+    );
+    expect([preview.previewStart, preview.previewDuration, preview.previewPlaybackStart]).toEqual([
+      1,
+      7,
+      undefined,
+    ]);
+  });
+});
