@@ -1778,14 +1778,48 @@ describe("HyperframesPlayer loop end-state handling", () => {
     expect(player._paused).toBe(true);
   });
 
-  function postState(frame: number, isPlaying: boolean, currentTime?: number, ended = false) {
+  function postState(
+    frame: number,
+    isPlaying: boolean,
+    currentTime?: number,
+    ended = false,
+    playSeq?: number,
+  ) {
     player._onMessage(
       new MessageEvent("message", {
         source: frameWindow,
-        data: { source: "hf-preview", type: "state", frame, currentTime, ended, isPlaying },
+        data: {
+          source: "hf-preview",
+          type: "state",
+          frame,
+          currentTime,
+          ended,
+          isPlaying,
+          playSeq,
+        },
       }),
     );
   }
+
+  it("ignores the end of a scrub after playback has restarted", () => {
+    const ended = vi.fn();
+    player.addEventListener("ended", ended);
+    player._ready = true;
+    player._assetsReady = true;
+    player._duration = 5;
+    player.play();
+    player.pause();
+    player.seek(5);
+    player.play();
+
+    postState(150, false, 5, true, 1);
+    expect(ended).not.toHaveBeenCalled();
+    expect(player._paused).toBe(false);
+    expect(player._currentTime).toBe(0);
+
+    postState(150, false, 5, true, 2);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
 
   // 4.97 s at 30 fps is 149.1 frames: the runtime posts frame 149 both at its end and
   // on a pause just before it. Its `ended` flag tells the two apart, and the player's

@@ -152,8 +152,9 @@ function isStaleState(
   now: number,
   completedPlayback: boolean,
 ): boolean {
-  if (!data.isPlaying) return !completedPlayback && isStalePrePlayState(data, current, now);
-  return current.paused && (current.awaitingPauseUntilMs ?? 0) > now;
+  if (data.isPlaying) return current.paused && (current.awaitingPauseUntilMs ?? 0) > now;
+  if (completedPlayback && typeof data.playSeq !== "number") return false;
+  return isStalePrePlayState(data, current, now);
 }
 
 function nextAwaitingPlay(

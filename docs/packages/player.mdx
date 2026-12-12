@@ -46,7 +46,8 @@ Set `autoplay muted` only when playback should start without a user gesture.
 Add or remove `controls` at any time. When shown, the controls reflect the current
 playback state, position and speed. Clicking or dragging the scrubber keeps a
 playing film playing from the new spot, as a `<video>`'s own controls do, and
-leaves a paused film paused.
+leaves a paused film paused. With the current runtime, dragging to the end of a
+playing composition restarts playback without firing `ended` for the seek.
 
 ## Attributes
 
