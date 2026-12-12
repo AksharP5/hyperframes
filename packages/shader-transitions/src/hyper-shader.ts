@@ -1413,7 +1413,7 @@ export function init(config: HyperShaderConfig): GsapTimeline {
           state.active = true;
           const cache = cachedTransitions[cacheIndex];
           if (cache?.fallback) {
-            applyFallbackTransition(cache, 0);
+            tickShader();
             return;
           }
           canvasEl.style.display =

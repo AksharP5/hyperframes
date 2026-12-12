@@ -118,6 +118,58 @@ describe("the loading panel", () => {
   });
 });
 
+describe("a crossfade on the film's own timeline", () => {
+  it("shows the blend at the time a forward seek lands on", async () => {
+    stubWebGl();
+    mountScenes(["s1", "s2"]);
+    let now = 0;
+    const children: { start: number; render: () => void }[] = [];
+
+    function time(): number;
+    function time(t: number, suppressEvents?: boolean): ShaderTimeline;
+    function time(t?: number, suppressEvents = false): number | ShaderTimeline {
+      if (t === undefined) return now;
+      now = t;
+      if (!suppressEvents) {
+        for (const child of children) if (child.start <= now) child.render();
+      }
+      return timeline;
+    }
+    const timeline: ShaderTimeline = {
+      paused: () => true,
+      play: () => timeline,
+      pause: () => timeline,
+      time,
+      totalTime: time,
+      call: (render, _args, start) => {
+        children.push({ start, render });
+        return timeline;
+      },
+      to: (_target, { onUpdate }, start) => {
+        if (typeof onUpdate === "function") children.push({ start, render: () => onUpdate() });
+        return timeline;
+      },
+      set: () => timeline,
+      from: () => timeline,
+      fromTo: () => timeline,
+    };
+    init({
+      bgColor: "#000",
+      scenes: ["s1", "s2"],
+      transitions: [{ time: 2, duration: 1 }],
+      timeline,
+    });
+    await prewarmDone();
+
+    timeline.totalTime?.(2.5, false);
+
+    expect(["s1", "s2"].map((id) => document.getElementById(id)?.style.opacity)).toEqual([
+      "0.5",
+      "0.5",
+    ]);
+  });
+});
+
 describe("preview outside a transition", () => {
   it("leaves the runtime's hide on shader scenes after the prewarm on a paused page", async () => {
     stubGsap();
