@@ -130,8 +130,15 @@ async function captureSceneWithHtmlInCanvas(
   canvas.appendChild(clone);
   document.body.appendChild(canvas);
 
+  let timeout: number | undefined;
   try {
-    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    await new Promise<void>((resolve, reject) => {
+      canvas.addEventListener("paint", () => resolve(), { once: true });
+      timeout = window.setTimeout(() => reject(new Error("Scene canvas did not paint")), 2000);
+      if ("requestPaint" in canvas && typeof canvas.requestPaint === "function") {
+        canvas.requestPaint();
+      }
+    });
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2DWithDrawElement;
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, width, height);
@@ -141,11 +148,10 @@ async function captureSceneWithHtmlInCanvas(
     result.width = width;
     result.height = height;
     result.getContext("2d")!.drawImage(canvas, 0, 0);
-    canvas.remove();
     return result;
-  } catch (err) {
+  } finally {
+    window.clearTimeout(timeout);
     canvas.remove();
-    throw err;
   }
 }
 
